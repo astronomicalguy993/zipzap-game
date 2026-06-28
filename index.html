@@ -1,0 +1,439 @@
+Андрюха
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>ZIP / ZAP</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    background:black;
+    color:white;
+    font-family:Arial,sans-serif;
+}
+
+canvas{
+    display:block;
+}
+
+button{
+    position:absolute;
+    width:120px;
+    height:55px;
+    font-size:28px;
+    background:black;
+    color:white;
+    border:3px solid white;
+    cursor:pointer;
+}
+
+button:hover{
+    background:white;
+    color:black;
+}
+
+#timer{
+    position:absolute;
+    color:white;
+    font-size:40px;
+    display:none;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<button id="zipButton" style="display:none;">ZIP</button>
+<button id="zapButton" style="display:none;">ZAP</button>
+
+<div id="timer"></div>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    updatePeoplePositions();
+}
+
+const centerX = () => canvas.width/2 - 80;
+const centerY = () => canvas.height/2 - 80;
+
+const radius = 240;
+
+const people = [];
+
+function updatePeoplePositions(){
+    people.length = 0;
+
+    for(let i=0;i<8;i++){
+
+        const angle=(-Math.PI/2)+(Math.PI*2/8)*i;
+
+        people.push({
+            x:centerX()+Math.cos(angle)*radius,
+            y:centerY()+Math.sin(angle)*radius
+        });
+    }
+}
+
+updatePeoplePositions();
+
+resize();
+window.addEventListener("resize", resize);
+
+const playerIndex = 4;
+
+let arrowAlpha = 1;
+
+setTimeout(()=>{
+    const fade=setInterval(()=>{
+        arrowAlpha-=0.02;
+
+        if(arrowAlpha<=0){
+            arrowAlpha=0;
+            clearInterval(fade);
+        }
+
+    },100);
+},5000);
+
+let currentHolder = 0;
+
+let direction = Math.random()<0.5 ? 1 : -1;
+let currentWord = direction===1 ? "ZIP" : "ZAP";
+
+let waitingForPlayer=false;
+let countdown=5;
+let gameOver=false;
+
+let transferDelay=900;
+
+setInterval(()=>{
+    transferDelay*=0.95;
+},50000);
+
+let impulseAnimation=false;
+let impulseX=0;
+let impulseY=0;
+
+const zipButton=document.getElementById("zipButton");
+const zapButton=document.getElementById("zapButton");
+const timerDiv=document.getElementById("timer");
+
+function drawStickman(x,y){
+
+    ctx.strokeStyle="white";
+    ctx.lineWidth=4;
+
+    ctx.beginPath();
+    ctx.arc(x,y-28,14,0,Math.PI*2);
+    ctx.stroke();
+
+    ctx.beginPath();
+
+    ctx.moveTo(x,y-14);
+    ctx.lineTo(x,y+28);
+
+    ctx.moveTo(x-18,y);
+    ctx.lineTo(x+18,y);
+
+    ctx.moveTo(x,y+28);
+    ctx.lineTo(x-18,y+55);
+
+    ctx.moveTo(x,y+28);
+    ctx.lineTo(x+18,y+55);
+
+    ctx.stroke();
+}
+
+function draw(){
+
+    ctx.fillStyle="black";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    for(let i=0;i<people.length;i++){
+
+        drawStickman(people[i].x,people[i].y);
+
+        if(i===currentHolder && !impulseAnimation){
+
+            ctx.fillStyle="white";
+
+            ctx.beginPath();
+            ctx.arc(
+                people[i].x,
+                people[i].y-55,
+                8,
+                0,
+                Math.PI*2
+            );
+
+            ctx.fill();
+        }
+    }
+
+    if(impulseAnimation){
+
+        ctx.fillStyle="white";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            impulseX,
+            impulseY,
+            10,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+    }
+
+    if(arrowAlpha>0){
+
+        ctx.globalAlpha=arrowAlpha;
+
+        const p=people[playerIndex];
+
+        ctx.fillStyle="white";
+        ctx.font="50px Arial";
+
+        ctx.fillText(
+            "↑",
+            p.x-12,
+            p.y+95
+        );
+
+        ctx.globalAlpha=1;
+    }
+
+    ctx.font="60px Arial";
+    ctx.fillStyle="white";
+
+    if(currentWord==="ZIP"){
+        ctx.fillText(
+            "ZIP",
+            canvas.width-180,
+            80
+        );
+    }
+
+    if(currentWord==="ZAP"){
+        ctx.fillText(
+            "ZAP",
+            60,
+            80
+        );
+    }
+
+    if(gameOver){
+
+        ctx.font="90px Arial";
+
+        ctx.fillText(
+            "GAME OVER",
+            centerX()-250,
+            centerY()
+        );
+    }
+
+    requestAnimationFrame(draw);
+}
+
+draw();
+
+function animateImpulse(from,to,callback){
+
+    impulseAnimation=true;
+
+    let progress=0;
+
+    const startX=people[from].x;
+    const startY=people[from].y-55;
+
+    const endX=people[to].x;
+    const endY=people[to].y-55;
+
+    const animation=setInterval(()=>{
+
+        progress+=0.04;
+
+        impulseX=
+            startX+
+            (endX-startX)*progress;
+
+        impulseY=
+            startY+
+            (endY-startY)*progress;
+
+        if(progress>=1){
+
+            clearInterval(animation);
+
+            impulseAnimation=false;
+
+            callback();
+        }
+
+    },20);
+}
+
+function moveImpulse(){
+
+    if(gameOver) return;
+    if(waitingForPlayer) return;
+
+    direction=
+        Math.random()<0.5
+        ? 1
+        : -1;
+
+    currentWord=
+        direction===1
+        ? "ZIP"
+        : "ZAP";
+
+    const oldHolder=currentHolder;
+
+    const nextHolder=
+        (
+            currentHolder+
+            direction+
+            8
+        )%8;
+
+    animateImpulse(
+        oldHolder,
+        nextHolder,
+        ()=>{
+
+            currentHolder=nextHolder;
+
+            if(currentHolder===playerIndex){
+
+                playerTurn();
+                return;
+            }
+
+            setTimeout(
+                moveImpulse,
+                transferDelay
+            );
+        }
+    );
+}
+
+setTimeout(
+    moveImpulse,
+    1000
+);
+
+function playerTurn(){
+
+    waitingForPlayer=true;
+
+    const p=people[playerIndex];
+
+    zipButton.style.display="block";
+    zapButton.style.display="block";
+    timerDiv.style.display="block";
+
+    zipButton.style.left=
+        (p.x-150)+"px";
+
+    zapButton.style.left=
+        (p.x+30)+"px";
+
+    zipButton.style.top=
+        (p.y+110)+"px";
+
+    zapButton.style.top=
+        (p.y+110)+"px";
+
+    timerDiv.style.left=
+        (p.x-10)+"px";
+
+    timerDiv.style.top=
+        (p.y+180)+"px";
+
+    countdown=5;
+	let answerAccepted = false;
+
+    timerDiv.innerText=countdown;
+
+    const timer=setInterval(()=>{
+
+        countdown--;
+
+        timerDiv.innerText=countdown;
+
+        if(countdown<=0){
+
+            clearInterval(timer);
+
+            gameOver=true;
+
+            zipButton.style.display="none";
+            zapButton.style.display="none";
+            timerDiv.style.display="none";
+        }
+
+    },1000);
+
+    function answer(choice){ if(answerAccepted){ return; } answerAccepted = true; zipButton.disabled = true; zapButton.disabled = true; if(choice!==currentWord){ gameOver=true; }
+
+        clearInterval(timer);
+
+        zipButton.style.display="none";
+        zapButton.style.display="none";
+        timerDiv.style.display="none";
+
+        waitingForPlayer=false;
+
+        if(gameOver){
+            return;
+        }
+
+        const nextHolder=
+            (
+                playerIndex+
+                direction+
+                8
+            )%8;
+
+        animateImpulse(
+            playerIndex,
+            nextHolder,
+            ()=>{
+
+                currentHolder=nextHolder;
+
+                setTimeout(
+                    moveImpulse,
+                    transferDelay
+                );
+            }
+        );
+    }
+
+    zipButton.onclick=
+        ()=>answer("ZIP");
+
+    zapButton.onclick=
+        ()=>answer("ZAP");
+}
+
+</script>
+
+</body>
+</html>
+```
